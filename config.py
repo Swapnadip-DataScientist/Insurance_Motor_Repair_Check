@@ -1,0 +1,17 @@
+import boto3
+
+REGION = "eu-north-1"
+PROJECT = "motor-repair-cost"
+
+DATABASE = "data/motor_repair.db"           # plays the role of SQL Server
+PAID_TABLE = "t_ml_paid_repair"             # joined data: real cost is known
+OPEN_TABLE = "t_ml_open_repair"             # joined data: not paid yet
+
+PAID_FILE = "data/claims_paid_repairs.parquet"
+OPEN_FILE = "data/open_claim_repairs.parquet"
+
+
+def bucket_name():
+    """S3 names must be unique in the world, so the account number is added."""
+    account_id = boto3.client("sts", region_name=REGION).get_caller_identity()["Account"]
+    return f"{PROJECT}-{account_id}-{REGION}"
