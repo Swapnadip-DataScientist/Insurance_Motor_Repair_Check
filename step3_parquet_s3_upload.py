@@ -5,7 +5,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 from config import REGION, PROJECT, DATABASE, PAID_TABLE,OPEN_TABLE, PAID_FILE, OPEN_FILE,bucket_name
-DATE_COLUMNS =["loss_date","report_date", "payment_date"]
+DATE_COLUMNS =["loss_date","report_date","payment_date"]
 
 def create_parquet(table_name, file_name):
     connection = sqlite3.connect(DATABASE)
