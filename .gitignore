@@ -2,3 +2,27 @@
 __pycache__/
 *.db
 .env
+# Python environment
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Credentials
+.env
+.env.*
+.aws/
+*.pem
+*.key
+
+# Generated ML artifacts
+model/
+data/split/
+lambda.zip
+*.joblib
+*.pkl
+
+# Temporary files
+*.log
+.pytest_cache/
+response.json

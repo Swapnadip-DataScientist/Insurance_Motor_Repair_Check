@@ -15,3 +15,10 @@ def bucket_name():
     """S3 names must be unique in the world, so the account number is added."""
     account_id = boto3.client("sts", region_name=REGION).get_caller_identity()["Account"]
     return f"{PROJECT}-{account_id}-{REGION}"
+
+
+# --- SageMaker (added for step 8) ---
+ROLE_NAME = "motor-repair-cost-sagemaker-role"
+MODEL_GROUP = "motor-repair-cost"
+ENDPOINT = "motor-repair-cost"
+IMAGE_URI = f"662702820516.dkr.ecr.{REGION}.amazonaws.com/sagemaker-xgboost:3.0-5"

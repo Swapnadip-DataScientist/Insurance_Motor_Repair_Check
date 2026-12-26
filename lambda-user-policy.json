@@ -1,0 +1,19 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Effect": "Allow",
+     "Action": ["lambda:CreateFunction", "lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration",
+                "lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:AddPermission"],
+     "Resource": "arn:aws:lambda:eu-north-1:*:function:motor-repair-cost-check"},
+    {"Effect": "Allow", "Action": "lambda:GetLayerVersion",
+     "Resource": "arn:aws:lambda:eu-north-1:336392948345:layer:AWSSDKPandas-Python313:*"},
+    {"Effect": "Allow", "Action": ["iam:CreateRole", "iam:GetRole", "iam:PutRolePolicy"],
+     "Resource": "arn:aws:iam::*:role/motor-repair-cost-lambda-role"},
+    {"Effect": "Allow", "Action": "iam:PassRole",
+     "Resource": "arn:aws:iam::*:role/motor-repair-cost-lambda-role",
+     "Condition": {"StringEquals": {"iam:PassedToService": "lambda.amazonaws.com"}}},
+    {"Effect": "Allow", "Action": "s3:PutBucketNotification", "Resource": "arn:aws:s3:::motor-repair-cost-*"},
+    {"Effect": "Allow", "Action": ["logs:FilterLogEvents", "logs:DescribeLogStreams", "logs:GetLogEvents"],
+     "Resource": "arn:aws:logs:eu-north-1:*:log-group:/aws/lambda/motor-repair-cost-check*"}
+  ]
+}
