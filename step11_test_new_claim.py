@@ -1,6 +1,6 @@
 """
 STEP 11 - TEST NEW CLAIMS IN THE LIVE SYSTEM
-Sends 5 made-up claims through S3, Lambda and the endpoint, and shows the answers.
+Sends 6 made-up claims through S3, Lambda and the endpoint, and shows the answers.
 They go to their own test folder, so the real results are not changed.
 
 Run:    python step11_test_new_claim.py
@@ -29,8 +29,10 @@ claims = [
     {**normal_claim, "claim_number": "TEST-2", "quoted_cost": 300.0, "expected_result": "HIGH"},
     {**normal_claim, "claim_number": "TEST-3", "quoted_cost": 90.0, "expected_result": "LOW"},
     {**normal_claim, "claim_number": "TEST-4", "make": "TESLA", "expected_result": "CHECK"},
-    {**normal_claim, "claim_number": "TEST-5", "loss_cause": "RIOT OR MALICIOUS DAMAGE", "expected_result": "NORMAL"}]
+    {**normal_claim, "claim_number": "TEST-5", "loss_cause": "RIOT OR MALICIOUS DAMAGE", "expected_result": "NORMAL"},
+    {**normal_claim, "claim_number": "TEST-6", "quoted_cost": -50.0, "expected_result": "CHECK"}]
 claim_df = pd.DataFrame(claims)
+claim_df["claim_id"] = claim_df["claim_number"]         # each claim needs its own id
 
 # 2. Upload the file. This starts the Lambda
 s3 = boto3.client("s3", region_name=REGION)
@@ -39,12 +41,13 @@ test_name = datetime.now().strftime("test-%Y%m%d-%H%M%S")
 file = io.BytesIO()
 claim_df.drop(columns="expected_result").to_parquet(file, index=False)
 s3.put_object(Bucket=bucket, Key=f"new_claims/{test_name}/new_claims.parquet", Body=file.getvalue())
-print("Uploaded 5 test claims, waiting for the Lambda...")
+print("Uploaded 6 test claims, waiting for the Lambda...")
 
 # 3. Wait for the result
-result_key = f"results/{test_name}/repair_check.parquet"
 for attempt in range(36):
-    if "Contents" in s3.list_objects_v2(Bucket=bucket, Prefix=result_key):
+    files = s3.list_objects_v2(Bucket=bucket, Prefix=f"results/{test_name}/").get("Contents", [])
+    if files:
+        result_key = files[0]["Key"]
         break
     time.sleep(5)
 else:

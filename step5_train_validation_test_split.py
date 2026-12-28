@@ -21,9 +21,11 @@ VALIDATION_END = pd.Timestamp("2024-09-30")
 def split_by_date(claims_paid_df):
     report_date = claims_paid_df["report_date"]
 
-    # training: reported AND paid by 30 June, because only then the paid amount was known
+    # training and validation: reported AND paid before the period ended,
+    # because on that day the cost of the unpaid repairs was not known
     train_df = claims_paid_df[(report_date <= TRAIN_END) & (claims_paid_df["payment_date"] <= TRAIN_END)]
-    validation_df = claims_paid_df[(report_date > TRAIN_END) & (report_date <= VALIDATION_END)]
+    validation_df = claims_paid_df[(report_date > TRAIN_END) & (report_date <= VALIDATION_END)
+                                   & (claims_paid_df["payment_date"] <= VALIDATION_END)]
     test_df = claims_paid_df[report_date > VALIDATION_END]
     return {"train": train_df, "validation": validation_df, "test": test_df}
 
@@ -58,7 +60,7 @@ if __name__ == "__main__":
     show_split(split)
 
     left_out = len(claims_paid_df) - sum(len(part_df) for part_df in split.values())
-    print(f"\nLeft out: {left_out:,} repairs, reported by 30 June but paid later\n")
+    print(f"\nLeft out: {left_out:,} repairs, not paid yet when their period ended\n")
 
     os.makedirs(SPLIT_FOLDER, exist_ok=True)
     s3 = boto3.client("s3", region_name=REGION)

@@ -27,9 +27,10 @@ who_can_use_it = {"Version": "2012-10-17", "Statement": [
     {"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"}]}
 
 what_it_can_do = {"Version": "2012-10-17", "Statement": [
-    allow("s3:GetObject", f"arn:aws:s3:::{bucket}/new_claims/*"),
+    allow("s3:GetObject", [f"arn:aws:s3:::{bucket}/new_claims/*", f"arn:aws:s3:::{bucket}/models/*"]),
     allow("s3:PutObject", f"arn:aws:s3:::{bucket}/results/*"),
-    allow("sagemaker:InvokeEndpoint", f"arn:aws:sagemaker:{REGION}:{account_id}:endpoint/{ENDPOINT}"),
+    allow(["sagemaker:InvokeEndpoint", "sagemaker:DescribeEndpoint"],
+          f"arn:aws:sagemaker:{REGION}:{account_id}:endpoint/{ENDPOINT}"),
     allow(["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
           f"arn:aws:logs:{REGION}:{account_id}:*")]}
 
@@ -46,7 +47,7 @@ with zipfile.ZipFile("lambda.zip", "w") as zip_file:
     zip_file.write("lambda_function.py")
     zip_file.write("features.py")
     zip_file.write("rules.py")
-    zip_file.write("model/normal_range.json", "normal_range.json")
+    zip_file.write("validation.py")
 with open("lambda.zip", "rb") as file:
     code = file.read()
 

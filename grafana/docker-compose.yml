@@ -1,0 +1,15 @@
+# Start:  docker compose -f grafana/docker-compose.yml up -d
+# Open:   http://localhost:3000   (only from this computer)
+services:
+  grafana:
+    image: grafana/grafana:12.4.0
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_PLUGINS_PREINSTALL: frser-sqlite-datasource
+    volumes:
+      - ./datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ./dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ./dashboards:/etc/grafana/dashboards:ro
+      - ../data:/project_data:ro                                    # the SQL tables, read only
+      - ${USERPROFILE:-${HOME}}/.aws:/usr/share/grafana/.aws:ro     # your AWS login, read only

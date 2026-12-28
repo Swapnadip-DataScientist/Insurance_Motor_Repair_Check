@@ -26,3 +26,11 @@ lambda.zip
 *.log
 .pytest_cache/
 response.json
+
+# Created by the scripts
+data/
+*.zip
+*.7z
+mlflow.db
+mlruns/
+mlartifacts/

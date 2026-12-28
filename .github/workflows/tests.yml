@@ -1,0 +1,34 @@
+# Runs at every push and pull request. It only tests: nothing is deployed and no AWS access is needed.
+name: tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Stop if an AWS key is in the code
+        run: |
+          if git grep -nE "AKIA[0-9A-Z]{16}"; then
+            echo "An AWS key was found"
+            exit 1
+          fi
+
+      - name: Install the same package versions as on the laptop
+        run: pip install -r requirements.txt
+
+      - name: Can every file be read by Python?
+        run: python -m compileall -q .
+
+      - name: Run the tests
+        run: python -m pytest -q

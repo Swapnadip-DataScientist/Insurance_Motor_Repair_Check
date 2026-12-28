@@ -6,6 +6,7 @@ They are compared on the validation part. The test part is not used here.
 
 Run:    python step6_train_model.py
 Output: model/repair_cost_model.json  (the better XGBoost model)
+        MLflow: one run for each of the 6 models
 """
 import os
 
@@ -14,9 +15,17 @@ import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 from xgboost import XGBRegressor
 
+from config import RUN_ID_FILE
 from features import build_features
 
 MODEL_FILE = "model/repair_cost_model.json"
+TRAIN_FILE = "data/split/train.parquet"
+
+FOREST_SETTINGS = {"n_estimators": 300, "min_samples_leaf": 5, "max_features": 0.5, "random_state": 42}
+# absolute error is not pulled much by the repairs that were paid too high
+XGBOOST_SETTINGS = {"n_estimators": 400, "max_depth": 4, "learning_rate": 0.08, "subsample": 0.8,
+                    "colsample_bytree": 0.8, "objective": "reg:absoluteerror", "random_state": 42}
+SETTINGS = {"simple average": {}, "Random Forest": FOREST_SETTINGS, "XGBoost": XGBOOST_SETTINGS}
 
 
 def predict_average(train_df, validation_df):
@@ -43,7 +52,9 @@ def measure(paid, predicted):
 
 
 if __name__ == "__main__":
-    all_df = pd.read_parquet("data/split/train.parquet")
+    from mlflow_log import add_to_run, data_version, log_run    # needed only when this step runs
+
+    all_df = pd.read_parquet(TRAIN_FILE)
     validation_df = pd.read_parquet("data/split/validation.parquet")
 
     # check only on surveyed repairs, because there the price was checked by a surveyor
@@ -53,22 +64,25 @@ if __name__ == "__main__":
 
     results = []
     xgboost_models = {}
+    run_ids = {}
     for data_name, train_df in {"all paid": all_df, "surveyed only": surveyed_df}.items():
-        random_forest = train(RandomForestRegressor(
-            n_estimators=300, min_samples_leaf=5, max_features=0.5, n_jobs=-1, random_state=42), train_df)
-
-        # absolute error is not pulled much by the repairs that were paid too high
-        xgboost = train(XGBRegressor(
-            n_estimators=400, max_depth=4, learning_rate=0.08, subsample=0.8, colsample_bytree=0.8,
-            objective="reg:absoluteerror", random_state=42), train_df)
+        random_forest = train(RandomForestRegressor(**FOREST_SETTINGS, n_jobs=-1), train_df)
+        xgboost = train(XGBRegressor(**XGBOOST_SETTINGS), train_df)
         xgboost_models[data_name] = xgboost
 
         predictions = {"simple average": predict_average(train_df, validation_df),
                        "Random Forest": predict(random_forest, validation_df),
                        "XGBoost": predict(xgboost, validation_df)}
+        data_details = {"learned_from": data_name, "train_rows": len(train_df),
+                        "train_first_date": train_df["report_date"].min().date(),
+                        "train_last_date": train_df["report_date"].max().date(),
+                        "data_version": data_version(TRAIN_FILE)}
         for method, predicted in predictions.items():
-            results.append({"method": method, "learned_from": data_name,
-                            "repairs": len(train_df), **measure(paid, predicted)})
+            score = measure(paid, predicted)
+            results.append({"method": method, "learned_from": data_name, "repairs": len(train_df), **score})
+            run_ids[method, data_name] = log_run(
+                f"{method}, {data_name}", SETTINGS[method], {"method": method, **data_details},
+                {f"validation_{name}": value for name, value in score.items()})
 
     result_df = pd.DataFrame(results).sort_values("error_percent")
     print(f"Checked on {len(validation_df):,} surveyed repairs, July to September 2024\n")
@@ -78,3 +92,10 @@ if __name__ == "__main__":
     os.makedirs("model", exist_ok=True)
     xgboost_models[best["learned_from"]].get_booster().save_model(MODEL_FILE)
     print(f"\nSaved XGBoost, learned from: {best['learned_from']} -> {MODEL_FILE}")
+
+    # step 7 adds the test result to the MLflow run of the saved model
+    run_id = run_ids["XGBoost", best["learned_from"]]
+    add_to_run(run_id, files=[MODEL_FILE], tags={"saved_model": "yes"})
+    with open(RUN_ID_FILE, "w") as file:
+        file.write(run_id)
+    print(f"MLflow: {len(run_ids)} runs saved, the run of the saved model is {run_id}")

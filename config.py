@@ -22,3 +22,8 @@ ROLE_NAME = "motor-repair-cost-sagemaker-role"
 MODEL_GROUP = "motor-repair-cost"
 ENDPOINT = "motor-repair-cost"
 IMAGE_URI = f"662702820516.dkr.ecr.{REGION}.amazonaws.com/sagemaker-xgboost:3.0-5"
+
+# --- Monitoring and MLflow ---
+MONITORING_TABLE = "t_ml_monitoring"        # one row per check and night
+MLFLOW_DATABASE = "sqlite:///mlflow.db"     # MLflow keeps its records in this local file
+RUN_ID_FILE = "model/mlflow_run_id.txt"     # links the saved model to its MLflow run

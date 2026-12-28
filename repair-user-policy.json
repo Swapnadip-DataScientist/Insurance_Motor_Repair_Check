@@ -1,0 +1,60 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "RepairBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket",
+        "s3:ListBucket",
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::motor-repair-cost-*",
+        "arn:aws:s3:::motor-repair-cost-*/*"
+      ]
+    },
+    {
+      "Sid": "RepairSageMaker",
+      "Effect": "Allow",
+      "Action": [
+        "sagemaker:CreateModelPackageGroup",
+        "sagemaker:ListModelPackageGroups",
+        "sagemaker:CreateModelPackage",
+        "sagemaker:ListModelPackages",
+        "sagemaker:DescribeModelPackage",
+        "sagemaker:UpdateModelPackage",
+        "sagemaker:CreateModel",
+        "sagemaker:CreateEndpointConfig",
+        "sagemaker:CreateEndpoint",
+        "sagemaker:UpdateEndpoint",
+        "sagemaker:DescribeEndpoint",
+        "sagemaker:InvokeEndpoint",
+        "sagemaker:DeleteEndpoint"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "RepairRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:PutRolePolicy",
+        "iam:GetRole"
+      ],
+      "Resource": "arn:aws:iam::*:role/motor-repair-cost-sagemaker-role"
+    },
+    {
+      "Sid": "PassRepairRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::*:role/motor-repair-cost-sagemaker-role",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "sagemaker.amazonaws.com"
+        }
+      }
+    }
+  ]
+}

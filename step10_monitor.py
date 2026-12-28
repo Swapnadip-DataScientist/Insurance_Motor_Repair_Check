@@ -1,6 +1,8 @@
 """
 STEP 10 - MONITOR THE NIGHTLY RESULTS
-Compares the newest results with the validation period. ALERT means: a person must look.
+1. Results: compared with the validation period, because the model did not learn from it
+2. Data drift: compared with the training data. Is the model still made for today's repairs?
+ALERT means: a person must look. The checks are saved in t_ml_monitoring.
 
 Run:    python step10_monitor.py
 """
@@ -11,9 +13,10 @@ import pandas as pd
 import xgboost as xgb
 
 from config import DATABASE
+from data_drift import ALERT_LIMIT, measure_drift
+from monitoring_table import save_checks
 from step7_evaluate_model import MODEL_FILE, RANGE_FILE, add_expected_cost, add_result
 
-MAX_MIX_CHANGE = 10             # percentage points
 MIN_REPAIRS = 200               # fewer repairs change too much by luck
 
 # 1. Normal situation = validation period
@@ -58,21 +61,27 @@ add_check("Quotation / expected cost", round(price_before, 2), round(price_now, 
 unknown = (now_df["result"] == "CHECK").mean() * 100
 add_check("Unknown make or part in %", 0.0, round(unknown, 1), unknown <= 2)
 
-# 6. Has the mix of repairs changed?
-for column in ["make", "damage_level", "damage_area"]:
-    before = before_df[column].value_counts(normalize=True) * 100
-    now = now_df[column].value_counts(normalize=True) * 100
-    change = now.sub(before, fill_value=0).abs().max()
-    add_check(f"Biggest change in {column}, points", 0.0, round(change, 1), change <= MAX_MIX_CHANGE)
-
-# 7. The real error, as soon as enough repairs are paid
+# 6. The real error, as soon as enough repairs are paid
 if len(paid_df) >= MIN_REPAIRS:
     error = ((paid_df["expected_cost"] - paid_df["claims_paid_amt"]).abs() / paid_df["claims_paid_amt"]).mean() * 100
     add_check("Error in % (paid repairs)", 8.7, round(error, 1), error < 12)
 
-print(f"Run date {now_df['run_date'].iloc[0]}, {len(now_df):,} repairs\n")
-print(pd.DataFrame(rows).to_string(index=False))
+# 7. Data drift: is the training data still like today's repairs?
+drift_df = measure_drift(pd.read_parquet("data/split/train.parquet"), now_df)
+
+run_date = now_df["run_date"].iloc[0]
+check_df = pd.DataFrame(rows)
+print(f"Run date {run_date}, {len(now_df):,} repairs\n")
+print("1. RESULTS, compared with the validation period")
+print(check_df.to_string(index=False))
+print("\n2. DATA DRIFT, compared with the training data (PSI: below 0.10 OK, above 0.25 ALERT)")
+print(drift_df.to_string(index=False))
 if len(now_df) < MIN_REPAIRS:
     print(f"\nFewer than {MIN_REPAIRS} repairs: use several nights together before you decide.")
 if len(paid_df) < MIN_REPAIRS:
     print(f"\nReal error: not enough paid repairs yet ({len(paid_df)}). Look again when they are paid.")
+
+# 8. Keep the checks, so that a slow change over many nights can be seen
+check_df = check_df.rename(columns={"check": "check_name", "before": "compare_with", "now": "current_value"})
+drift_df = drift_df.assign(check_name="Drift " + drift_df["column"], compare_with=ALERT_LIMIT, current_value=drift_df["psi"])
+save_checks(pd.concat([check_df, drift_df]), run_date, now_df["model_id"].iloc[0], "step10")

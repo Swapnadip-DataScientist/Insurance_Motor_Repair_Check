@@ -1,0 +1,13 @@
+apiVersion: 1
+datasources:
+  - name: Model results
+    uid: model-results
+    type: frser-sqlite-datasource
+    jsonData:
+      path: /project_data/motor_repair.db
+  - name: CloudWatch
+    uid: cloudwatch
+    type: cloudwatch
+    jsonData:
+      authType: credentials
+      defaultRegion: eu-north-1

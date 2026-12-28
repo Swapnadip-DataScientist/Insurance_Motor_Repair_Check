@@ -8,13 +8,16 @@ Run:    python step7_evaluate_model.py
 Output: model/normal_range.json   (used later by Lambda)
         model/test_score.json     (used by step 8 to register the model)
         data/test_result.csv      (one row per test repair)
+        MLflow: the test result is added to the run of step 6
 """
 import json
+import os
 
 import numpy as np
 import pandas as pd
 import xgboost as xgb
 
+from config import RUN_ID_FILE
 from features import build_features
 
 MODEL_FILE = "model/repair_cost_model.json"
@@ -102,3 +105,16 @@ if __name__ == "__main__":
                "normal_low", "normal_high", "claims_paid_amt", "result"]
     test_df[columns].round(1).to_csv("data/test_result.csv", index=False)
     print("\nSaved data/test_result.csv")
+
+    # add the test result to the MLflow run that made this model
+    if os.path.exists(RUN_ID_FILE):
+        from mlflow_log import add_to_run       # needed only when this step runs
+        with open(RUN_ID_FILE) as file:
+            run_id = file.read().strip()
+        add_to_run(run_id, files=[RANGE_FILE, SCORE_FILE],
+                   scores={f"test_{name}": value for name, value in score.items()}
+                          | {"normal_range_low": normal_range["low"], "normal_range_high": normal_range["high"]},
+                   tags={"decision": decision})
+        print("MLflow: test result added to run", run_id)
+    else:
+        print("MLflow: nothing saved, because step 6 has not created a run yet")

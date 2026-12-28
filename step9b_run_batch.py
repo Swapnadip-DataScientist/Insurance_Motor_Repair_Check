@@ -23,8 +23,9 @@ print("Waiting for the Lambda, up to 3 minutes...")
 
 for attempt in range(36):
     files = s3.list_objects_v2(Bucket=bucket, Prefix=result_folder).get("Contents", [])
-    if any(file["LastModified"] >= upload_time for file in files):
-        print("Result is ready:", result_folder + "repair_check.parquet")
+    new_files = [file["Key"] for file in files if file["LastModified"] >= upload_time]
+    if new_files:
+        print("Result is ready:", new_files[0])
         break
     time.sleep(5)
 else:
